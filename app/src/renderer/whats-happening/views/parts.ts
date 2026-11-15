@@ -194,7 +194,13 @@ export function cardState(
   if (all.some((g) => g.status === "active")) return `⏳ ${elapsed(ctx.now - group.startedAt)}`;
   if (all.some((g) => g.entries.some((e) => e.status === "running")))
     return "⏳ Galaxy still working";
-  return `✅ Done in ${elapsed(doneAt(all, ctx.now) - group.startedAt)}`;
+  const took = elapsed(doneAt(all, ctx.now) - group.startedAt);
+  return anyFailed(all) ? `⚠️ Done with failures in ${took}` : `✅ Done in ${took}`;
+}
+
+/** Whether a change Galaxy was asked for failed in any of these groups. */
+export function anyFailed(groups: readonly NarrationGroup[]): boolean {
+  return groups.some((g) => g.entries.some((e) => e.kind === "change" && e.status === "failed"));
 }
 
 /** The tone a card's state is drawn in; the same reading as `cardState`. */
@@ -204,7 +210,7 @@ export function cardTone(group: NarrationGroup, followUps: readonly NarrationGro
   if (group.status === "waiting") return "waiting";
   if (all.some((g) => g.status === "active")) return "working";
   if (all.some((g) => g.entries.some((e) => e.status === "running"))) return "galaxy";
-  return "done";
+  return anyFailed(all) ? "failed" : "done";
 }
 
 /** When a message's work last ended: its turns, or the Galaxy work they started, whichever finished later. */
@@ -214,10 +220,12 @@ export function doneAt(groups: readonly NarrationGroup[], now: number): number {
   );
 }
 
-/** "45s", "3m 05s". */
+/** "45s", "3m 05s", "1h 25m". */
 export function elapsed(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
-  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
+  return `${Math.floor(s / 3600)}h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}m`;
 }
 
 /** The first line of a text, cut to `max` characters for a header. */

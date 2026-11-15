@@ -298,6 +298,27 @@ describe("<whats-happening> cards", () => {
     );
   });
 
+  it("says a card finished with failures in the failed tone, and long times in hours", async () => {
+    const state = play([
+      ...asked("m1", "Run it", 0),
+      { id: "x", toolName: "run_tool", phase: "start", groupId: "m1", at: 1_000 },
+      {
+        id: "x",
+        toolName: "run_tool",
+        phase: "end",
+        groupId: "m1",
+        at: 2_000,
+        isError: true,
+        result: "boom",
+      },
+      { kind: "group-end", groupId: "m1", at: 5_160_000 },
+    ]);
+    const el = await mount({ state, now: 5_200_000 });
+    const pill = el.shadowRoot!.querySelector(".card header .pill");
+    expect(pill?.classList.contains("failed")).toBe(true);
+    expect(pill?.textContent?.trim()).toBe("Done with failures in 1h 26m");
+  });
+
   it("shows outputs as plain labels when the host gives no links", async () => {
     const state = play([
       ...asked("m1", "Trim", 0),

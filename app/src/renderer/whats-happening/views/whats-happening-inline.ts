@@ -29,6 +29,7 @@ import {
 } from "./card.js";
 import { actionButton, chip, galaxyStyles, type Tone } from "./galaxy.js";
 import {
+  anyFailed,
   cardTone,
   doneAt,
   elapsed,
@@ -243,7 +244,8 @@ function inlineLine(
     return `❌ Stopped after ${took}${main.error ? `: ${shorten(main.error, 120)}` : ""}`;
   }
   const summary = summaryLine(main, followUps, ctx);
-  return summary ? `✅ Done in ${took} · ${summary}` : `✅ Done in ${took}`;
+  const done = anyFailed(all) ? `⚠️ Done with failures in ${took}` : `✅ Done in ${took}`;
+  return summary ? `${done} · ${summary}` : done;
 }
 
 /** Whether any of this work touched Galaxy or is waiting on the user. */
