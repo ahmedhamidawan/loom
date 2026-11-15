@@ -13,6 +13,7 @@ import {
   isStalled,
   stallText,
 } from "../core/narrator.js";
+import type { Tone } from "./galaxy.js";
 import type {
   ActivityLine,
   GalaxyRef,
@@ -193,6 +194,16 @@ export function cardState(
   if (all.some((g) => g.entries.some((e) => e.status === "running")))
     return "⏳ Galaxy still working";
   return `✅ Done in ${elapsed(doneAt(all, ctx.now) - group.startedAt)}`;
+}
+
+/** The tone a card's state is drawn in; the same reading as `cardState`. */
+export function cardTone(group: NarrationGroup, followUps: readonly NarrationGroup[] = []): Tone {
+  const all = [group, ...followUps];
+  if (group.status === "stopped") return "failed";
+  if (group.status === "waiting") return "waiting";
+  if (all.some((g) => g.status === "active")) return "working";
+  if (all.some((g) => g.entries.some((e) => e.status === "running"))) return "galaxy";
+  return "done";
 }
 
 /** When a message's work last ended: its turns, or the Galaxy work they started, whichever finished later. */

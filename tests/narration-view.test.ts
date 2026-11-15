@@ -75,11 +75,12 @@ describe("<whats-happening>", () => {
     expect(lines(el)).toEqual([
       "● Thinking… (9s)",
       'You asked: "Trim them"',
-      "⏳ 10s",
-      "● Thinking… (9s)",
+      "10s",
+      "Thinking…",
+      "9s",
       'You asked: "Download the runs"',
       // Nothing done in Galaxy: just the header, no "Answered without…" line.
-      "✅ Done in 5s",
+      "Done in 5s",
     ]);
   });
 
@@ -186,13 +187,14 @@ describe("<whats-happening> cards", () => {
     ]);
     const el = await mount({ state, now: 5_000, buildUrl });
     expect(lines(el)).toContain("✅ Ran fastp");
-    const links = [...el.shadowRoot!.querySelectorAll("a")].map((a) => [
-      a.textContent,
+    const links = [...el.shadowRoot!.querySelectorAll("a.chip")].map((a) => [
+      a.querySelector(".hid")?.textContent,
+      a.querySelector(".name")?.textContent,
       a.getAttribute("href"),
     ]);
     expect(links).toEqual([
-      ["#8 trimmed_R1", "https://galaxy.test/dataset/d8"],
-      ["#9 trimmed_R2", "https://galaxy.test/dataset/d9"],
+      ["8", "trimmed_R1", "https://galaxy.test/dataset/d8"],
+      ["9", "trimmed_R2", "https://galaxy.test/dataset/d9"],
     ]);
     const checks = el.shadowRoot!.querySelector("details.fold");
     expect(checks?.querySelector("summary")?.textContent?.trim()).toBe("1 check");
@@ -206,7 +208,12 @@ describe("<whats-happening> cards", () => {
     ]);
     const el = await mount({ state, now: 3_000 });
     expect(el.shadowRoot!.querySelectorAll("a")).toHaveLength(0);
-    expect(lines(el)).toContain("→ #8 out");
+    const chip = el.shadowRoot!.querySelector(".chip");
+    expect([
+      chip?.tagName,
+      chip?.querySelector(".hid")?.textContent,
+      chip?.querySelector(".name")?.textContent,
+    ]).toEqual(["SPAN", "8", "out"]);
   });
 
   it("folds a finished card to one summary line, and keeps it open once the user opens it", async () => {
@@ -379,7 +386,7 @@ describe("<whats-happening> workflow runs", () => {
     },
   ];
 
-  it('links a nameless run as "open in Galaxy", and counts its jobs only once there are some', async () => {
+  it("links a nameless run by its kind, and counts its jobs only once there are some", async () => {
     const state = play([
       ...invoked,
       {
@@ -391,9 +398,9 @@ describe("<whats-happening> workflow runs", () => {
       },
     ]);
     const el = await mount({ state, now: 6_000, buildUrl });
-    const link = el.shadowRoot!.querySelector("a");
-    expect([link?.textContent, link?.getAttribute("href")]).toEqual([
-      "open in Galaxy",
+    const link = el.shadowRoot!.querySelector("a.chip");
+    expect([link?.querySelector(".name")?.textContent, link?.getAttribute("href")]).toEqual([
+      "workflow run",
       "https://galaxy.test/invocation/i1",
     ]);
     expect(lines(el).join(" ")).not.toContain("0 of 0");
@@ -416,7 +423,7 @@ describe("<whats-happening> workflow runs", () => {
       },
     ]);
     const el = await mount({ state, now: 90_000 });
-    expect(lines(el)).toContain("✅ Done in 1m 00s");
+    expect(lines(el)).toContain("Done in 1m 00s");
   });
 });
 
@@ -466,18 +473,18 @@ describe("<whats-happening-inline>", () => {
       { kind: "model", groupId: "m1", at: 500, activity: "thinking" },
     ]);
     const el = await inline({ state: thinking, now: 1_000, userMessageId: "u1" });
-    expect(line(el)).toBe("● Thinking… · 1s so far");
+    expect(line(el)).toBe("Thinking… · 1s so far");
 
     el.hideIfNothingHappened = true;
     await el.updateComplete;
-    expect(line(el)).toBe("● Thinking… · 1s so far");
+    expect(line(el)).toBe("Thinking… · 1s so far");
     el.state = advance(thinking, { kind: "group-end", groupId: "m1", at: 2_000 });
     await el.updateComplete;
     expect(el.shadowRoot!.childElementCount).toBe(0);
 
     el.state = play([...asked("m1", "Trim", 0, "u1"), ranOne[0]]);
     await el.updateComplete;
-    expect(line(el)).toMatch(/^● Running fastp/);
+    expect(line(el)).toMatch(/^Running fastp/);
 
     el.state = play([
       ...asked("m1", "Trim", 0, "u1"),
@@ -494,7 +501,7 @@ describe("<whats-happening-inline>", () => {
       { kind: "model", groupId: "m1", at: 500, activity: "thinking" },
     ]);
     const el = await inline({ state: working, now: 3_000, userMessageId: "u1" });
-    expect(line(el)).toBe("● Thinking… · 3s so far");
+    expect(line(el)).toBe("Thinking… · 3s so far");
     const details = el.shadowRoot!.querySelector("details.inline") as HTMLDetailsElement;
     expect(details.open).toBe(false);
     expect(details.querySelector("section.card")).not.toBeNull();
@@ -515,9 +522,10 @@ describe("<whats-happening-inline>", () => {
       ...ranOne,
       { kind: "group-end", groupId: "m1", at: 3_000 },
     ]);
-    expect(line(await inline({ state: done, now: 4_000, userMessageId: "u1" }))).toBe(
-      "✅ Done in 3s · 1 change to your Galaxy",
-    );
+    const doneLine = await inline({ state: done, now: 4_000, userMessageId: "u1" });
+    expect(line(doneLine)).toMatch(/^✅ Done in 3s · 1 change to your Galaxy/);
+    // What it made shows on the line itself, as a chip.
+    expect(doneLine.shadowRoot!.querySelector("summary .chip .name")?.textContent).toBe("out");
 
     const stopped = play([
       ...asked("m1", "Trim", 0, "u1"),
@@ -565,7 +573,7 @@ describe("<whats-happening-inline>", () => {
       userMessageId: "u1",
       assistantName: "Orbit",
     });
-    expect(line(el)).toBe("● Writing a reply… · 6s so far");
+    expect(line(el)).toBe("Writing a reply… · 6s so far");
     const after = await inline({
       state: play([...base, { kind: "group-end", groupId: "f1", at: 7_000 }]),
       now: 8_000,

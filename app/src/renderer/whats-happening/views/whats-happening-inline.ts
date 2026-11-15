@@ -13,13 +13,15 @@
  * so the host can show the full list.
  */
 
-import { css, html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 
 import { currentActivity, groupsForUserMessage, runEnded } from "../core/narrator.js";
 import { rowsOf } from "../core/rows.js";
 import type { NarrationGroup, NarrationState } from "../core/types.js";
-import { cardBody, cardStyles, hostOf, isFinished, summaryLine } from "./card.js";
+import { cardBody, cardStyles, hostOf, isFinished, madeRefs, summaryLine } from "./card.js";
+import { chip, galaxyStyles, type Tone } from "./galaxy.js";
 import {
+  cardTone,
   doneAt,
   elapsed,
   NarrationView,
@@ -63,10 +65,27 @@ export class WhatsHappeningInlineElement extends NarrationView {
   static override styles = [
     partStyles,
     cardStyles,
+    galaxyStyles,
     css`
       .more {
         margin-left: 8px;
         font-size: 0.92em;
+      }
+      details.inline > summary {
+        color: inherit;
+      }
+      .pulse.live {
+        display: inline-block;
+        margin-right: 6px;
+        color: var(--wh-working, currentColor);
+        vertical-align: middle;
+      }
+      .line-chips {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin-left: 8px;
+        vertical-align: middle;
       }
       .with-elsewhere {
         display: flex;
@@ -95,6 +114,15 @@ export class WhatsHappeningInlineElement extends NarrationView {
     `,
   ];
 
+  /** The tone of the line last drawn, for the host's styles (`data-tone`); none when nothing is drawn. */
+  #tone?: Tone;
+
+  protected override updated(changed: PropertyValues<this>): void {
+    super.updated(changed);
+    if (this.#tone) this.dataset.tone = this.#tone;
+    else delete this.dataset.tone;
+  }
+
   override render() {
     const ctx = this.context;
     const groups = this.userMessageId ? groupsForUserMessage(ctx.state, this.userMessageId) : [];
@@ -121,8 +149,13 @@ export class WhatsHappeningInlineElement extends NarrationView {
     if (!main) return nothing;
     const followUps = groups.filter((g) => hostOf(ctx.state, g) === main);
     const more = groups.filter((g) => g !== main && !followUps.includes(g)).length;
+    this.#tone = undefined;
     if (this.hideIfNothingHappened && groups.every(isFinished) && !tookAction(groups))
       return nothing;
+    this.#tone = cardTone(main, followUps);
+    // What the work made, as chips on the line itself, so it opens in Galaxy in one click.
+    const made = madeRefs([main, ...followUps], ctx);
+    const shown = made.slice(0, MAX_CHIPS);
     const key = `inline:${main.id}`;
     const open = ctx.isOpen(key, false);
     const onToggle = (event: Event) => {
@@ -133,12 +166,25 @@ export class WhatsHappeningInlineElement extends NarrationView {
       <summary>
         ${inlineLine(main, followUps, ctx)}${
           more > 0 ? html`<span class="more">+${more} more in Activity</span>` : nothing
+        }${
+          shown.length > 0
+            ? html`<span class="line-chips"
+                >${shown.map((ref) => chip(ref, ctx))}${
+                  made.length > shown.length
+                    ? html`<span class="more">+${made.length - shown.length}</span>`
+                    : nothing
+                }</span
+              >`
+            : nothing
         }
       </summary>
       <section class="card">${cardBody(main, ctx, followUps)}</section>
     </details>`;
   }
 }
+
+/** How many of the things a message's work made show as chips on its line. */
+const MAX_CHIPS = 3;
 
 /** How many things are going on outside this message's own work: other groups at work, waits, Galaxy jobs. */
 function runningElsewhere(state: NarrationState, own: readonly NarrationGroup[]): number {
@@ -156,7 +202,8 @@ function inlineLine(
   const took = elapsed((all.every(isFinished) ? doneAt(all, ctx.now) : ctx.now) - main.startedAt);
   // Whatever is at work right now: the message's own work, or a follow-up on it.
   const live = all.find((g) => g.status === "active" && g.now);
-  if (live?.now) return `● ${nowText(live.now, ctx)} · ${took} so far`;
+  if (live?.now)
+    return html`<span class="pulse live"></span>${nowText(live.now, ctx)} · ${took} so far`;
   const waiting = all.flatMap((g) => g.waitingFor ?? [])[0];
   if (waiting)
     return `⏸ To continue, ${waiting.text} · waiting ${elapsed(ctx.now - waiting.since)}`;

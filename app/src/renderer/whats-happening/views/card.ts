@@ -19,9 +19,11 @@ import type {
   NarrationRow,
   NarrationState,
 } from "../core/types.js";
+import { chip, progressBar, statePill } from "./galaxy.js";
 import {
   cardState,
   cardTitle,
+  cardTone,
   elapsed,
   followUpTitle,
   nowText,
@@ -73,20 +75,31 @@ export function card(
   ctx: DrawContext,
   followUps: readonly NarrationGroup[] = [],
 ): TemplateResult {
+  const history = historyOf([group, ...followUps]);
   const header = html`<header>
     <span>${messageButton(group, ctx)}${cardTitle(group, ctx)}</span>
-    <span class="state">${cardState(group, ctx, followUps)}</span>
+    <span class="state"
+      >${statePill(
+        cardTone(group, followUps),
+        cardState(group, ctx, followUps).replace(/^\S+\s/u, ""),
+      )}</span
+    >
   </header>`;
   const body = cardBody(group, ctx, followUps);
   if (!isFinished(group) || followUps.some((f) => !isFinished(f))) {
-    return html`<section class="card">${header}${body}</section>`;
+    // At work: the rows show what is made as it comes; the history is a click away.
+    return html`<section class="card">
+      ${header}${madeLine([group, ...followUps], history, ctx, false)}${body}
+    </section>`;
   }
   // Finished: one summary line, opening to the rows.
   const summary = summaryLine(group, followUps, ctx);
   const hasRows =
     rowsOf(group).rows.length > 0 || rowsOf(group).checks.length > 0 || followUps.length > 0;
   return html`<section class="card">
-    ${header}${group.status === "stopped" ? stoppedLine(group, ctx) : nothing}
+    ${header}${madeLine([group, ...followUps], history, ctx)}${
+      group.status === "stopped" ? stoppedLine(group, ctx) : nothing
+    }
     ${
       // Nothing done in Galaxy: the header alone.
       hasRows ? fold(`card:${group.id}`, false, html`${summary}`, body, ctx, "summary") : nothing
@@ -114,6 +127,53 @@ function messageButton(group: NarrationGroup, ctx: DrawContext): TemplateResult 
   return html`<button class="message" title="Show this message in the chat" @click=${show}>
     ${label}
   </button>`;
+}
+
+/**
+ * What a message's work made, as chips in view on its folded card, with the
+ * history it went into: one click from the card into Galaxy. While the work
+ * goes on, only the history (its rows show what is made). Nothing when the
+ * work changed nothing.
+ */
+function madeLine(
+  groups: readonly NarrationGroup[],
+  history: GalaxyRef | undefined,
+  ctx: DrawContext,
+  withMade = true,
+): TemplateResult | typeof nothing {
+  const made = withMade ? madeRefs(groups, ctx).filter((r) => r.kind !== "history") : [];
+  const changed = groups.some((g) => rowsOf(g).rows.length > 0);
+  if (!changed || (made.length === 0 && !history)) return nothing;
+  return html`<div class="chips made">
+    ${made.map((ref) => chip(ref, ctx))}${history ? chip(history, ctx, "History") : nothing}
+  </div>`;
+}
+
+/** The history a message's work happened in, when the calls named one: the one they made, else one they used. */
+function historyOf(groups: readonly NarrationGroup[]): GalaxyRef | undefined {
+  const refs = groups.flatMap((g) => g.entries.flatMap((e) => e.galaxyRefs));
+  const histories = refs.filter((r) => r.kind === "history");
+  return histories.find((r) => r.role === "output") ?? histories[0];
+}
+
+/** What a message's work made in Galaxy that is worth linking to, newest first, each once. */
+export function madeRefs(groups: readonly NarrationGroup[], ctx: DrawContext): GalaxyRef[] {
+  const seen = new Set<string>();
+  return groups
+    .flatMap((g) => g.entries)
+    .filter((e) => e.kind === "change" && e.status === "done")
+    .flatMap((e) => outputsOf(e, ctx))
+    .reverse()
+    .filter((r) => !seen.has(`${r.kind}:${r.id}`) && seen.add(`${r.kind}:${r.id}`));
+}
+
+/** A change's outputs worth showing, in the order of their kinds; a nameless one only as a link into Galaxy. */
+function outputsOf(entry: NarrationEntry, ctx: DrawContext): GalaxyRef[] {
+  return LINKED_KINDS.flatMap((kind) =>
+    entry.galaxyRefs.filter(
+      (r) => r.role === "output" && r.kind === kind && (r.label !== r.id || ctx.buildUrl?.(r)),
+    ),
+  );
 }
 
 /** Done or stopped, with no Galaxy work of its own still running. */
@@ -159,7 +219,8 @@ export function cardBody(
     ${
       group.status === "active" && group.now
         ? html`<div class="now">
-            ● ${nowText(group.now, ctx)} (${elapsed(ctx.now - group.now.since)})
+            <span class="pulse"></span>${nowText(group.now, ctx)}
+            <span class="age">${elapsed(ctx.now - group.now.since)}</span>
           </div>`
         : nothing
     }
@@ -188,12 +249,7 @@ function stoppedLine(group: NarrationGroup, ctx: DrawContext): TemplateResult | 
 /** One change: its outcome, what it made, why it failed, its earlier tries, its run, its checks. */
 function changeRow(row: NarrationRow, ctx: DrawContext): TemplateResult {
   const entry = row.change;
-  // A nameless output is only worth showing as a link into Galaxy.
-  const outputs = LINKED_KINDS.flatMap((kind) =>
-    entry.galaxyRefs.filter(
-      (r) => r.role === "output" && r.kind === kind && (r.label !== r.id || ctx.buildUrl?.(r)),
-    ),
-  );
+  const outputs = outputsOf(entry, ctx);
   const lost = entry.startedRuns?.find((r) => r.untracked);
   // The harness's own description of the run, quoted so it isn't read as the workflow's name.
   const labels = (entry.startedRuns ?? []).flatMap((r) => (r.label ? [r.label] : []));
@@ -202,7 +258,7 @@ function changeRow(row: NarrationRow, ctx: DrawContext): TemplateResult {
     ${labels.map((label) => html`<div class="detail">"${label}"</div>`)}
     ${
       outputs.length > 0
-        ? html`<div class="outputs">→ ${outputs.map((ref) => link(ref, ctx))}</div>`
+        ? html`<div class="chips">${outputs.map((ref) => chip(ref, ctx))}</div>`
         : entry.status === "done" && entry.detail
           ? html`<div class="detail">${entry.detail}</div>`
           : nothing
@@ -242,16 +298,6 @@ function titleOf(entry: NarrationEntry): string {
   return entry.title;
 }
 
-/** A link into Galaxy for a ref, or its label alone when the host can't link to it. */
-function link(ref: GalaxyRef, ctx: DrawContext): TemplateResult {
-  const url = ctx.buildUrl?.(ref);
-  // Galaxy's ids mean nothing to a reader; a ref with no name or number is just a way in.
-  const text = ref.label === ref.id ? "open in Galaxy" : ref.label;
-  return url
-    ? html`<a href=${url} target="_blank" rel="noopener noreferrer">${text}</a> `
-    : html`<span>${text}</span> `;
-}
-
 /**
  * A reason in one line, cut short for the row; when the whole message says
  * more, "full error" opens it.
@@ -288,7 +334,13 @@ function workflowRun(
     : jobs.length > 0
       ? `${jobs.filter((j) => j.state === "ok").length} of ${jobs.length} jobs done`
       : "";
+  const total = run.progress?.totalJobs ?? jobs.length;
+  const done = run.progress?.totalJobs
+    ? run.progress.completedJobs
+    : jobs.filter((j) => j.state === "ok").length;
+  const failed = run.progress?.failedJobs ?? jobs.filter((j) => j.state === "error").length;
   return html`
+    ${total > 0 ? progressBar(done, failed, total) : nothing}
     ${progress ? html`<div class="detail">${progress}</div>` : nothing}
     ${
       steps.length > 0
@@ -432,8 +484,26 @@ export const cardStyles = css`
   .reason {
     margin: 4px 0 0 12px;
   }
-  .wait {
+  .now {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--wh-working, inherit);
     font-weight: 600;
+  }
+  .now .age {
+    color: var(--wh-muted, GrayText);
+    font-weight: normal;
+    font-variant-numeric: tabular-nums;
+  }
+  .wait {
+    padding: 5px 9px;
+    border-radius: 6px;
+    background: var(--wh-accent-bg, rgba(230, 180, 0, 0.18));
+    font-weight: 600;
+  }
+  .chips.made {
+    margin: 8px 0 2px;
   }
   .note,
   .detail,
@@ -448,16 +518,12 @@ export const cardStyles = css`
   .row .title {
     font-weight: 600;
   }
-  .outputs,
   .detail,
   .attempt,
   .row .reason,
   .row .fold {
     margin: 2px 0 0 18px;
     font-size: 0.92em;
-  }
-  .outputs a {
-    color: var(--wh-link, inherit);
   }
   .item {
     margin: 1px 0 0 14px;

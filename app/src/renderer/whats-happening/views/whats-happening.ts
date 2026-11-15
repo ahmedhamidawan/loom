@@ -11,6 +11,7 @@
 import { css, html } from "lit";
 
 import { cardStyles, cards } from "./card.js";
+import { galaxyStyles } from "./galaxy.js";
 import { NarrationView, partStyles, statusLines } from "./parts.js";
 
 export type { GalaxyLinkBuilder } from "./parts.js";
@@ -19,6 +20,7 @@ export class WhatsHappeningElement extends NarrationView {
   static override styles = [
     partStyles,
     cardStyles,
+    galaxyStyles,
     css`
       .empty {
         padding: 24px 0;
