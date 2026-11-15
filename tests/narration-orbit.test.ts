@@ -298,6 +298,32 @@ describe("What's Happening's Orbit wiring", () => {
     expect(n.state.groups).toHaveLength(1);
   });
 
+  it("keeps the label Orbit recorded a run under when it rebuilds a session", async () => {
+    const n = narration();
+    await n.restore([
+      { role: "user", text: "Run my workflow", timestamp: 100 },
+      {
+        role: "assistant",
+        text: "",
+        timestamp: 200,
+        tools: [
+          {
+            id: "w",
+            name: "invoke_workflow",
+            resultText: '{"success":true,"data":{"id":"i1","state":"new"}}',
+          },
+          {
+            id: "r",
+            name: "galaxy_invocation_record",
+            arguments: { invocationId: "i1", label: "Trim and align" },
+            resultText: "recorded",
+          },
+        ],
+      },
+    ]);
+    expect(n.state.groups[0].entries[0].startedRuns?.[0].label).toBe("Trim and align");
+  });
+
   it("reads a workflow run's counts from its notebook block", () => {
     const notebook = [
       "```orbit-invocation",

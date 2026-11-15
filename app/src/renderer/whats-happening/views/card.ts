@@ -232,7 +232,10 @@ export function summaryLine(
   followUps: readonly NarrationGroup[],
   ctx: DrawContext,
 ): string {
-  const { rows, checks } = rowsOf(group);
+  // What changed counts the follow-ups too: the run after an approval is the message's work.
+  const all = [group, ...followUps].map((g) => rowsOf(g));
+  const rows = all.flatMap((r) => r.rows);
+  const checks = all.flatMap((r) => r.checks);
   const failed = rows.filter((r) => r.change.status === "failed").length;
   const parts: string[] = [];
   if (rows.length > 0) {

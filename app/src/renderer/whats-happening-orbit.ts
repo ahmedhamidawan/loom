@@ -270,6 +270,9 @@ export function createOrbitNarration(host: OrbitNarrationHost): OrbitNarration {
         const ended = tool.endedAt ?? started;
         const common = { toolCallId: tool.id, toolName: tool.name };
         feed({ type: "tool_execution_start", ...common, args: tool.arguments }, started);
+        // The label Orbit recorded a run under, as live.
+        const recorded = recordedRun({ toolName: tool.name, args: tool.arguments });
+        if (recorded) apply({ kind: "run-labeled", at: started, ...recorded });
         feed(
           {
             type: "tool_execution_end",

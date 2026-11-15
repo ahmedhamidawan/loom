@@ -267,6 +267,37 @@ describe("<whats-happening> cards", () => {
     expect(live?.querySelector(".count")?.textContent).toBe("1 of 4 jobs");
   });
 
+  it("counts what the run after an approval changed in the card's summary", async () => {
+    const state = play([
+      ...asked("m1", "Propose a trim", 0),
+      ...look("l1", 500),
+      { kind: "awaiting-user", groupId: "m1", at: 1_000, id: "p1", text: "approve it" },
+      { kind: "group-end", groupId: "m1", at: 1_500 },
+      { kind: "user-replied", at: 1_800, id: "p1" },
+      { kind: "group-start", groupId: "f1", at: 2_000 },
+      {
+        kind: "group-message",
+        groupId: "f1",
+        at: 2_000,
+        text: "approved p1",
+        followUp: true,
+        answerId: "p1",
+      },
+      ...ran("r1", 2_500, [{ id: "d8", hid: 8, name: "out" }], [{ id: "j1", state: "ok" }]).map(
+        (e) => ({
+          ...e,
+          groupId: "f1",
+        }),
+      ),
+      { kind: "group-end", groupId: "f1", at: 4_000 },
+    ]);
+    const el = await mount({ state, now: 5_000, assistantName: "Orbit" });
+    const summary = el.shadowRoot!.querySelector("details.summary > summary")?.textContent;
+    expect(summary?.replace(/\s+/g, " ").trim()).toBe(
+      "1 change to your Galaxy · Orbit followed up (1)",
+    );
+  });
+
   it("shows outputs as plain labels when the host gives no links", async () => {
     const state = play([
       ...asked("m1", "Trim", 0),
