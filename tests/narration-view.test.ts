@@ -111,6 +111,43 @@ describe("<whats-happening>", () => {
       "Orbit followed up",
     );
   });
+
+  it("titles a follow-up by the harness's own title, on its card and inside the card it follows up", async () => {
+    const titled: NarrationEvent[] = [
+      ...asked("m1", "Propose the run", 0),
+      { kind: "awaiting-user", groupId: "m1", at: 500, id: "prop-1", text: "approve it" },
+      { kind: "group-end", groupId: "m1", at: 1_000 },
+      { kind: "group-start", groupId: "f1", at: 2_000 },
+      {
+        kind: "group-message",
+        groupId: "f1",
+        at: 2_000,
+        text: "[Orbit approval] The user approved prop-1.",
+        followUp: true,
+        answerId: "prop-1",
+        title: "The run you approved",
+      },
+      { kind: "group-end", groupId: "f1", at: 3_000 },
+    ];
+    const inside = lines(await mount({ state: play(titled), now: 4_000, assistantName: "Orbit" }));
+    expect(inside.some((l) => l.startsWith("The run you approved · ✅ Done"))).toBe(true);
+
+    const alone = play([
+      { kind: "group-start", groupId: "s1", at: 0 },
+      {
+        kind: "group-message",
+        groupId: "s1",
+        at: 0,
+        text: "Session started…",
+        followUp: true,
+        title: "Orbit started the session",
+      },
+      { kind: "group-end", groupId: "s1", at: 1_000 },
+    ]);
+    const card = lines(await mount({ state: alone, now: 2_000, assistantName: "Orbit" }));
+    expect(card).toContain("Orbit started the session");
+    expect(card.some((l) => l.includes("You asked"))).toBe(false);
+  });
 });
 
 describe("<whats-happening> cards", () => {

@@ -29,10 +29,12 @@ export const PI_ADAPTER_START: PiAdapterState = { runs: 0, groupId: "run-0", ret
 export interface PiAdapterOptions {
   /**
    * Tells the harness's own messages from the user's: for a message the harness
-   * sent itself (a follow-up on Galaxy work, say), what it is about and which
-   * request it answers; undefined for a message from the user.
+   * sent itself (a follow-up on Galaxy work, say), what it is about, which
+   * request it answers and its title; undefined for a message from the user.
    */
-  harnessMessage?: (text: string) => { about?: GalaxyRunRef[]; answerId?: string } | undefined;
+  harnessMessage?: (
+    text: string,
+  ) => { about?: GalaxyRunRef[]; answerId?: string; title?: string } | undefined;
   /** A model error in the harness's own words. */
   describeModelError?: (message: string) => string;
 }
@@ -145,6 +147,7 @@ export function fromPiEvent(
       ...(stamp !== undefined ? { messageId } : {}),
       ...(harness?.about?.length ? { about: harness.about } : {}),
       ...(harness?.answerId ? { answerId: harness.answerId } : {}),
+      ...(harness?.title ? { title: harness.title } : {}),
     });
     return { state: next, events };
   }

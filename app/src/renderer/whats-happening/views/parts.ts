@@ -169,8 +169,15 @@ export function cardTitle(group: NarrationGroup, ctx: DrawContext): string {
   const message = anchorUserMessage(ctx.state, group);
   const quoted = message ? ` "${shorten(message.text, 70)}"` : "";
   if (!group.followUp) return message ? `You asked:${quoted}` : "Working on your message";
+  const title = followUpTitle(group);
+  if (title) return message ? `${title}:${quoted}` : title;
   const who = ctx.assistantName ? `${ctx.assistantName} followed up` : "Followed up on its own";
   return message ? `${who} on:${quoted}` : who;
+}
+
+/** The harness's own title for a follow-up it started, if it gave one. */
+export function followUpTitle(group: NarrationGroup): string | undefined {
+  return group.followUp ? group.messages.find((m) => m.by === "harness")?.title : undefined;
 }
 
 /** Where a card stands: at work and for how long, waiting on the user, stopped, or done. */

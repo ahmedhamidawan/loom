@@ -19,7 +19,15 @@ import type {
   NarrationRow,
   NarrationState,
 } from "../core/types.js";
-import { cardState, cardTitle, elapsed, nowText, shorten, type DrawContext } from "./parts.js";
+import {
+  cardState,
+  cardTitle,
+  elapsed,
+  followUpTitle,
+  nowText,
+  shorten,
+  type DrawContext,
+} from "./parts.js";
 
 /** The kinds of Galaxy object worth linking to from a row, in the order they show. */
 const LINKED_KINDS: readonly GalaxyRef["kind"][] = [
@@ -354,7 +362,9 @@ function followUpsFold(
     html`${followUps.map(
       (f) =>
         html`<div class="followup">
-          <div class="followup-state">${cardState(f, ctx)}</div>
+          <div class="followup-state">
+            ${followUpTitle(f) ? `${followUpTitle(f)} · ` : ""}${cardState(f, ctx)}
+          </div>
           ${cardBody(f, ctx, [])}
         </div>`,
     )}`,

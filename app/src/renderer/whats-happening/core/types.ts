@@ -144,6 +144,8 @@ export type LifecycleEvent =
       about?: readonly GalaxyRunRef[];
       /** For a follow-up: the id of the request it answers (an `awaiting-user` id, e.g. an approved proposal's). */
       answerId?: string;
+      /** For a follow-up: the harness's own title for it, e.g. "The run you approved". */
+      title?: string;
     }
   | { kind: "model"; at: number; activity: "thinking" | "writing" | "tool-call"; groupId: string }
   | { kind: "group-end"; at: number; error?: string; groupId: string }
@@ -250,6 +252,8 @@ export interface GroupMessage {
   at: number;
   /** Whether the user sent it, or the harness itself (a follow-up). */
   by: "user" | "harness";
+  /** For one the harness sent: its own title for it, shown in place of "followed up". */
+  title?: string;
 }
 
 /** All the work done for one message. */

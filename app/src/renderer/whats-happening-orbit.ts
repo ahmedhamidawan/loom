@@ -70,13 +70,24 @@ export interface OrbitNarration {
  * Orbit's own messages ("[Orbit automatic Galaxy follow-up]", "[Orbit check] …",
  * and upstream's one leftover "[Loom check]") aren't the user's. The run Orbit
  * starts after an /approve ("[Orbit approval] The user approved prop-…")
- * answers that proposal, so it belongs with the work that proposed it.
+ * answers that proposal, so it belongs with the work that proposed it. The
+ * message Orbit opens a session with has no prefix; it is known by its fixed
+ * opening (`planStartupGreeting` in extensions/orbit/session-lifecycle.ts).
  */
-function harnessMessage(text: string): { about: GalaxyRunRef[]; answerId?: string } | undefined {
+function harnessMessage(
+  text: string,
+): { about: GalaxyRunRef[]; answerId?: string; title?: string } | undefined {
+  if (text.startsWith(SESSION_START)) return { about: [], title: "Orbit started the session" };
   if (!/^\[(?:Orbit|Loom) /.test(text)) return undefined;
   const approved = /^\[Orbit approval\] The user approved (prop-[\w-]+)/.exec(text)?.[1];
-  return { about: followUpRuns(text), ...(approved ? { answerId: approved } : {}) };
+  return {
+    about: followUpRuns(text),
+    ...(approved ? { answerId: approved, title: "The run you approved" } : {}),
+  };
 }
+
+/** How Orbit's session-opening message to the model begins. */
+const SESSION_START = "Session started in this project directory.";
 
 /** Waits a plain chat message answers; a proposal waits for Orbit's "Approved prop-…". */
 const ANSWERED_BY_A_MESSAGE = ["plan", "follow-up-paused"];

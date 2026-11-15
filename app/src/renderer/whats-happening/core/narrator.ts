@@ -128,6 +128,7 @@ export function advance(state: NarrationState, event: NarrationEvent): Narration
           text: event.text,
           at: event.at,
           by: event.followUp ? "harness" : "user",
+          ...(event.followUp && event.title ? { title: event.title } : {}),
         };
         const followUpOfIds = [
           ...(event.about ? groupsThatStarted(state, event.about) : []),

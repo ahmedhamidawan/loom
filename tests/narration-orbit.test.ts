@@ -125,6 +125,22 @@ describe("What's Happening's Orbit wiring", () => {
     );
   });
 
+  it("titles Orbit's session-opening message and the run after /approve as Orbit's, not the user's", () => {
+    const n = narration();
+    n.onAgentEvent({ type: "agent_start" });
+    n.onAgentEvent(
+      asked("Session started in this project directory. Read `notebook.md` to see prior work.", 1),
+    );
+    n.onAgentEvent({ type: "agent_end" });
+    n.onAgentEvent({ type: "agent_start" });
+    n.onAgentEvent(asked("[Orbit approval] The user approved prop-old. Submit it.", 2));
+    n.onAgentEvent({ type: "agent_end" });
+    expect(n.state.groups.map((g) => [g.followUp, g.messages[0].by, g.messages[0].title])).toEqual([
+      [true, "harness", "Orbit started the session"],
+      [true, "harness", "The run you approved"],
+    ]);
+  });
+
   it("keeps a run approved from an earlier session together with Orbit's follow-ups on it", () => {
     const n = narration();
     // No message in this session asked for prop-old; Orbit runs it after /approve.
