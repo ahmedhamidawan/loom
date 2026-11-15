@@ -7,7 +7,7 @@
 
 import { css, html, nothing, svg, type SVGTemplateResult, type TemplateResult } from "lit";
 
-import type { GalaxyRef, GalaxyRefKind, NameMemory } from "../core/types.js";
+import type { GalaxyRef, GalaxyRefKind, NameMemory, WaitAction } from "../core/types.js";
 import type { DrawContext } from "./parts.js";
 
 /** A small line icon per kind of Galaxy thing, drawn in the text's color. */
@@ -104,6 +104,27 @@ export function progressBar(done: number, failed: number, total: number): Templa
   </div>`;
 }
 
+/**
+ * A wait's one-click answer as a button; it fires `wh-action` (detail
+ * `{ command }`) for the host to carry out. Nothing without an action.
+ */
+export function actionButton(action: WaitAction | undefined): TemplateResult | typeof nothing {
+  if (!action) return nothing;
+  const act = (event: Event) => {
+    // Inside a fold's summary, the click answers the wait and leaves the fold as it is.
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget?.dispatchEvent(
+      new CustomEvent("wh-action", {
+        detail: { command: action.command },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  };
+  return html`<button class="act" title=${action.command} @click=${act}>${action.label}</button>`;
+}
+
 /** The tone a state is drawn in. */
 export type Tone = "working" | "galaxy" | "waiting" | "done" | "failed";
 
@@ -194,6 +215,20 @@ export const galaxyStyles = css`
   }
   .progress .failed {
     background: var(--wh-failed, #d64545);
+  }
+  .act {
+    margin-left: 8px;
+    padding: 2px 12px;
+    border: none;
+    border-radius: 999px;
+    background: var(--wh-accent, #e6b400);
+    color: var(--wh-on-accent, #1b1b1b);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .act:hover {
+    filter: brightness(1.08);
   }
   .pill {
     display: inline-flex;

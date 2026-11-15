@@ -199,6 +199,8 @@ export type LifecycleEvent =
        * answer just one. Asking again with the same id updates that request.
        */
       id?: string;
+      /** A one-click answer the host can carry out, e.g. "Approve" sending `/approve prop-4esjcv`. */
+      action?: WaitAction;
     }
   | {
       kind: "user-replied";
@@ -236,12 +238,22 @@ export interface NowLine {
  */
 export type ActivityLine =
   | (NowLine & { kind: "working"; groupId: string })
-  | (NowLine & { kind: "waiting"; groupId: string; id?: string })
+  | (NowLine & { kind: "waiting"; groupId: string; id?: string; action?: WaitAction })
   | (NowLine & { kind: "galaxy"; groupId?: string; galaxyId?: string });
 
 /** Something the harness is waiting on the user for. */
 export interface WaitingRequest extends NowLine {
   id?: string;
+  action?: WaitAction;
+}
+
+/**
+ * A one-click answer to a wait: the button's label, and the command a view
+ * hands its host (in a `wh-action` event, detail `{ command }`) to carry out.
+ */
+export interface WaitAction {
+  label: string;
+  command: string;
 }
 
 /** A message a group serves, kept whole. */

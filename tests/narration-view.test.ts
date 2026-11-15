@@ -201,6 +201,72 @@ describe("<whats-happening> cards", () => {
     expect(checks?.hasAttribute("open")).toBe(false);
   });
 
+  it("offers a wait's one-click answer as a button that asks the host to carry it out", async () => {
+    const state = play([
+      ...asked("m1", "Propose it", 0),
+      {
+        kind: "awaiting-user",
+        groupId: "m1",
+        at: 500,
+        id: "p1",
+        text: "approve it",
+        action: { label: "Approve", command: "/approve p1" },
+      },
+      { kind: "group-end", groupId: "m1", at: 1_000 },
+    ]);
+    const el = await mount({ state, now: 2_000 });
+    const sent: string[] = [];
+    el.addEventListener("wh-action", (e) => sent.push((e as CustomEvent).detail.command));
+    const buttons = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("button.act")];
+    // In the status line and in the card.
+    expect(buttons.map((b) => b.textContent)).toEqual(["Approve", "Approve"]);
+    buttons[0].click();
+    expect(sent).toEqual(["/approve p1"]);
+  });
+
+  it("keeps a running workflow's progress in view on its card, by its label", async () => {
+    const state = play([
+      ...asked("m1", "Run my workflow", 0),
+      {
+        id: "w1",
+        toolName: "invoke_workflow",
+        phase: "start",
+        groupId: "m1",
+        at: 1_000,
+        args: { workflow_id: "wf1" },
+      },
+      {
+        id: "w1",
+        toolName: "invoke_workflow",
+        phase: "end",
+        groupId: "m1",
+        at: 2_000,
+        result: { success: true, data: { id: "i1", state: "new" } },
+      },
+      { kind: "run-labeled", at: 2_100, id: "i1", label: "Trim and align" },
+      {
+        kind: "job-state",
+        at: 3_000,
+        id: "i1",
+        state: "scheduled",
+        progress: {
+          totalSteps: 3,
+          completedSteps: 1,
+          totalJobs: 4,
+          completedJobs: 1,
+          failedJobs: 0,
+          at: 3_000,
+        },
+      },
+      { kind: "group-end", groupId: "m1", at: 3_500 },
+    ]);
+    const el = await mount({ state, now: 4_000, buildUrl });
+    const live = el.shadowRoot!.querySelector(".card > .live-run");
+    expect(live?.querySelector(".chip .name")?.textContent).toBe("Trim and align");
+    expect(live?.querySelector(".progress")?.getAttribute("aria-valuenow")).toBe("1");
+    expect(live?.querySelector(".count")?.textContent).toBe("1 of 4 jobs");
+  });
+
   it("shows outputs as plain labels when the host gives no links", async () => {
     const state = play([
       ...asked("m1", "Trim", 0),

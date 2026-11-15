@@ -8,7 +8,8 @@
 
 import { css, html, nothing, type TemplateResult } from "lit";
 
-import { anchorUserMessage, rootGroup } from "../core/narrator.js";
+import { anchorUserMessage, rootGroup, runEnded } from "../core/narrator.js";
+import { galaxyRef } from "../core/refs.js";
 import { rowsOf } from "../core/rows.js";
 import type {
   GalaxyRef,
@@ -19,7 +20,7 @@ import type {
   NarrationRow,
   NarrationState,
 } from "../core/types.js";
-import { chip, progressBar, statePill } from "./galaxy.js";
+import { actionButton, chip, progressBar, statePill } from "./galaxy.js";
 import {
   cardState,
   cardTitle,
@@ -89,7 +90,10 @@ export function card(
   if (!isFinished(group) || followUps.some((f) => !isFinished(f))) {
     // At work: the rows show what is made as it comes; the history is a click away.
     return html`<section class="card">
-      ${header}${madeLine([group, ...followUps], history, ctx, false)}${body}
+      ${header}${madeLine([group, ...followUps], history, ctx, false)}${liveRuns(
+        [group, ...followUps],
+        ctx,
+      )}${body}
     </section>`;
   }
   // Finished: one summary line, opening to the rows.
@@ -149,6 +153,35 @@ function madeLine(
   </div>`;
 }
 
+/**
+ * The workflow runs a message's work started that Galaxy is still on, each as
+ * a chip into Galaxy with a progress bar and its job count: in view however
+ * deep in the card (a follow-up, a fold) the run's own row sits.
+ */
+export function liveRuns(
+  groups: readonly NarrationGroup[],
+  ctx: DrawContext,
+): TemplateResult | typeof nothing {
+  const runs = groups
+    .flatMap((g) => g.entries)
+    .filter((e) => e.status === "running")
+    .flatMap((e) => (e.startedRuns ?? []).filter((r) => r.kind === "invocation" && !runEnded(r)));
+  if (runs.length === 0) return nothing;
+  return html`${runs.map((run) => {
+    const p = run.progress;
+    const ref = galaxyRef("invocation", run.id, run.label ? { name: run.label } : {});
+    return html`<div class="live-run">
+      ${chip(ref, ctx)}${
+        p?.totalJobs
+          ? html`${progressBar(p.completedJobs, p.failedJobs, p.totalJobs)}<span class="count"
+                >${p.completedJobs} of ${p.totalJobs} jobs</span
+              >`
+          : html`<span class="count">starting…</span>`
+      }
+    </div>`;
+  })}`;
+}
+
 /** The history a message's work happened in, when the calls named one: the one they made, else one they used. */
 function historyOf(groups: readonly NarrationGroup[]): GalaxyRef | undefined {
   const refs = groups.flatMap((g) => g.entries.flatMap((e) => e.galaxyRefs));
@@ -170,9 +203,15 @@ export function madeRefs(groups: readonly NarrationGroup[], ctx: DrawContext): G
 /** A change's outputs worth showing, in the order of their kinds; a nameless one only as a link into Galaxy. */
 function outputsOf(entry: NarrationEntry, ctx: DrawContext): GalaxyRef[] {
   return LINKED_KINDS.flatMap((kind) =>
-    entry.galaxyRefs.filter(
-      (r) => r.role === "output" && r.kind === kind && (r.label !== r.id || ctx.buildUrl?.(r)),
-    ),
+    entry.galaxyRefs
+      .filter(
+        (r) => r.role === "output" && r.kind === kind && (r.label !== r.id || ctx.buildUrl?.(r)),
+      )
+      .map((r) => {
+        // A run Galaxy gave no name goes by the harness's label for it.
+        const label = r.name ? undefined : entry.startedRuns?.find((s) => s.id === r.id)?.label;
+        return label ? { ...r, name: label } : r;
+      }),
   );
 }
 
@@ -224,7 +263,9 @@ export function cardBody(
           </div>`
         : nothing
     }
-    ${(group.waitingFor ?? []).map((w) => html`<div class="wait">⏸ To continue, ${w.text}</div>`)}
+    ${(group.waitingFor ?? []).map(
+      (w) => html`<div class="wait">⏸ To continue, ${w.text}${actionButton(w.action)}</div>`,
+    )}
     ${group.status === "stopped" && isFinished(group) ? nothing : stoppedLine(group, ctx)}
     ${rows.map((row) => changeRow(row, ctx))}
     ${
@@ -501,6 +542,22 @@ export const cardStyles = css`
     border-radius: 6px;
     background: var(--wh-accent-bg, rgba(230, 180, 0, 0.18));
     font-weight: 600;
+  }
+  .live-run {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 8px 0 2px;
+  }
+  .live-run .progress {
+    flex: 1;
+    margin: 0;
+  }
+  .live-run .count {
+    color: var(--wh-muted, GrayText);
+    font-size: 0.9em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .chips.made {
     margin: 8px 0 2px;

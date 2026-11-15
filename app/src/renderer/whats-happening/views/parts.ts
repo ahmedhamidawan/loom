@@ -4,7 +4,7 @@
  * element around these, so a card looks the same wherever it is drawn.
  */
 
-import { css, html, LitElement, nothing, type PropertyValues } from "lit";
+import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 
 import {
   anchorUserMessage,
@@ -13,7 +13,7 @@ import {
   isStalled,
   stallText,
 } from "../core/narrator.js";
-import type { Tone } from "./galaxy.js";
+import { actionButton, type Tone } from "./galaxy.js";
 import type {
   ActivityLine,
   GalaxyRef,
@@ -152,9 +152,10 @@ export function statusLines(ctx: DrawContext) {
   </div>`;
 }
 
-function statusLine(line: ActivityLine, ctx: DrawContext): string {
+function statusLine(line: ActivityLine, ctx: DrawContext): TemplateResult | string {
   const age = `(${elapsed(ctx.now - line.since)})`;
-  if (line.kind === "waiting") return `⏸ Waiting for you: ${line.text} ${age}`;
+  if (line.kind === "waiting")
+    return html`⏸ Waiting for you: ${line.text} ${age}${actionButton(line.action)}`;
   return `● ${nowText(line, ctx)} ${age}`;
 }
 

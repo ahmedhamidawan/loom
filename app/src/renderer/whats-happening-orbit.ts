@@ -185,6 +185,7 @@ export function createOrbitNarration(host: OrbitNarrationHost): OrbitNarration {
           at,
           id,
           text: `approve ${label ? `"${label}" ` : ""}(type /approve ${id})`,
+          action: { label: "Approve", command: `/approve ${id}` },
         });
       }
     } else if (type === "message_end" && message?.role === "assistant") {
@@ -221,6 +222,7 @@ export function createOrbitNarration(host: OrbitNarrationHost): OrbitNarration {
         at,
         id: "follow-up-paused",
         text: 'say "continue" so Orbit checks the Galaxy results that came in',
+        action: { label: "Continue", command: "continue" },
       });
     }
   }

@@ -51,6 +51,10 @@ describe("What's Happening's Orbit wiring", () => {
     n.onAgentEvent(proposed);
     n.onAgentEvent({ type: "agent_end" });
     expect(waits(n)).toEqual(['approve "Upload 1.bed" (type /approve prop-ab12)']);
+    // With a one-click answer the chat can send for the user.
+    expect(currentActivity(n.state).find((l) => l.kind === "waiting")).toMatchObject({
+      action: { label: "Approve", command: "/approve prop-ab12" },
+    });
 
     // Asking something else, or a failed /approve, answers nothing.
     n.onUserText("How many histories do I have?");

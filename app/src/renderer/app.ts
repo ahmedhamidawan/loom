@@ -169,6 +169,14 @@ const whatsHappeningChat = createChatLines(
   },
 );
 chat.setUserMessageHook(whatsHappeningChat.hook);
+// What's Happening's one-click answers to a wait ("Approve", "Continue") go
+// through the chat input, as if typed, so they run exactly as typed ones do.
+document.addEventListener("wh-action", (event) => {
+  const command = (event as CustomEvent<{ command?: string }>).detail?.command;
+  if (!command) return;
+  inputEl.value = command;
+  submit();
+});
 mountWhatsHappeningList(
   artifacts.getWhatsHappeningContainer(),
   whatsHappening,

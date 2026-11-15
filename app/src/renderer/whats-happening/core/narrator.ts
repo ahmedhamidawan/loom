@@ -173,6 +173,7 @@ export function advance(state: NarrationState, event: NarrationEvent): Narration
         text: event.text,
         since: event.at,
         ...(event.id ? { id: event.id } : {}),
+        ...(event.action ? { action: event.action } : {}),
       };
       const pending = last.waitingFor ?? [];
       const same = event.id ? pending.findIndex((r) => r.id === event.id) : -1;
@@ -180,7 +181,11 @@ export function advance(state: NarrationState, event: NarrationEvent): Narration
       const waitingFor =
         same === -1
           ? [...pending, request]
-          : pending.map((r, i) => (i === same ? { ...r, text: event.text } : r));
+          : pending.map((r, i) =>
+              i === same
+                ? { ...r, text: event.text, ...(event.action ? { action: event.action } : {}) }
+                : r,
+            );
       const askedIds =
         event.id && !last.askedIds?.includes(event.id)
           ? [...(last.askedIds ?? []), event.id]
@@ -548,6 +553,7 @@ export function currentActivity(state: NarrationState): ActivityLine[] {
         text: r.text,
         since: r.since,
         ...(r.id ? { id: r.id } : {}),
+        ...(r.action ? { action: r.action } : {}),
       })),
     )
     .sort((a, b) => a.since - b.since);

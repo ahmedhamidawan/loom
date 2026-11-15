@@ -18,8 +18,16 @@ import { css, html, nothing, type PropertyValues, type TemplateResult } from "li
 import { currentActivity, groupsForUserMessage, runEnded } from "../core/narrator.js";
 import { rowsOf } from "../core/rows.js";
 import type { NarrationGroup, NarrationState } from "../core/types.js";
-import { cardBody, cardStyles, hostOf, isFinished, madeRefs, summaryLine } from "./card.js";
-import { chip, galaxyStyles, type Tone } from "./galaxy.js";
+import {
+  cardBody,
+  cardStyles,
+  hostOf,
+  isFinished,
+  liveRuns,
+  madeRefs,
+  summaryLine,
+} from "./card.js";
+import { actionButton, chip, galaxyStyles, type Tone } from "./galaxy.js";
 import {
   cardTone,
   doneAt,
@@ -79,6 +87,9 @@ export class WhatsHappeningInlineElement extends NarrationView {
         margin-right: 6px;
         color: var(--wh-working, currentColor);
         vertical-align: middle;
+      }
+      .live-run {
+        margin-left: 18px;
       }
       .line-chips {
         display: inline-flex;
@@ -163,23 +174,24 @@ export class WhatsHappeningInlineElement extends NarrationView {
       if (now !== open) ctx.setOpen(key, now);
     };
     return html`<details class="inline" ?open=${open} @toggle=${onToggle}>
-      <summary>
-        ${inlineLine(main, followUps, ctx)}${
-          more > 0 ? html`<span class="more">+${more} more in Activity</span>` : nothing
-        }${
-          shown.length > 0
-            ? html`<span class="line-chips"
-                >${shown.map((ref) => chip(ref, ctx))}${
-                  made.length > shown.length
-                    ? html`<span class="more">+${made.length - shown.length}</span>`
-                    : nothing
-                }</span
-              >`
-            : nothing
-        }
-      </summary>
-      <section class="card">${cardBody(main, ctx, followUps)}</section>
-    </details>`;
+        <summary>
+          ${inlineLine(main, followUps, ctx)}${
+            more > 0 ? html`<span class="more">+${more} more in Activity</span>` : nothing
+          }${
+            shown.length > 0
+              ? html`<span class="line-chips"
+                  >${shown.map((ref) => chip(ref, ctx))}${
+                    made.length > shown.length
+                      ? html`<span class="more">+${made.length - shown.length}</span>`
+                      : nothing
+                  }</span
+                >`
+              : nothing
+          }
+        </summary>
+        <section class="card">${cardBody(main, ctx, followUps)}</section>
+      </details>
+      ${open ? nothing : liveRuns([main, ...followUps], ctx)}`;
   }
 }
 
@@ -206,7 +218,8 @@ function inlineLine(
     return html`<span class="pulse live"></span>${nowText(live.now, ctx)} · ${took} so far`;
   const waiting = all.flatMap((g) => g.waitingFor ?? [])[0];
   if (waiting)
-    return `⏸ To continue, ${waiting.text} · waiting ${elapsed(ctx.now - waiting.since)}`;
+    return html`⏸ To continue, ${waiting.text} · waiting
+    ${elapsed(ctx.now - waiting.since)}${actionButton(waiting.action)}`;
   if (all.some((g) => !isFinished(g))) {
     // What Galaxy is working on, the harness's label for it, and how far it has got when counted.
     const running = all
