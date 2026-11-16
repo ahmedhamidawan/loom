@@ -122,8 +122,8 @@ describe("What's Happening under Orbit's chat messages", () => {
     expect(approve.userMessageId).toBe("7");
   });
 
-  it("leaves the /approve line empty when the run shows with the message that asked for it", () => {
-    const { message, narration, piSees } = chat();
+  it("drops the /approve line when the run shows in the docked line of the message that asked for it", () => {
+    const { message, narration, piSees, dock } = chat();
     message("Propose the run");
     piSees("Propose the run", 1);
     narration.onAgentEvent({
@@ -147,6 +147,44 @@ describe("What's Happening under Orbit's chat messages", () => {
       },
     });
     expect(approve.userMessageId).toBeUndefined();
+    expect(approve.isConnected).toBe(false);
+    expect(dock.children).toHaveLength(1);
+    expect((dock.lastElementChild as WhatsHappeningInlineElement).showElsewhere).toBe(true);
+  });
+
+  it("shows the approved run on the /approve line when the message that asked for it has left the dock", () => {
+    const { message, narration, piSees, dock } = chat();
+    const asking = message("Propose the run");
+    piSees("Propose the run", 1);
+    narration.onAgentEvent({
+      type: "tool_execution_end",
+      toolCallId: "p",
+      toolName: "loom_propose",
+      result: { content: [{ type: "text", text: "Proposed prop-new\n| Label | Run |" }] },
+    });
+    narration.onAgentEvent({ type: "agent_end" });
+    // Another message in between moves the asking line into the chat.
+    const between = message("How many histories?");
+    piSees("How many histories?", 2);
+    narration.onAgentEvent({ type: "agent_end" });
+    expect(asking.parentElement).not.toBe(dock);
+
+    const approve = message("/approve prop-new");
+    narration.onNotify("Approved prop-new (attempt 1, spec_revision 2)");
+    narration.onAgentEvent({ type: "agent_start" });
+    narration.onAgentEvent({
+      type: "message_start",
+      message: {
+        role: "user",
+        content: [
+          { type: "text", text: "[Orbit approval] The user approved prop-new. Submit it." },
+        ],
+        timestamp: 3,
+      },
+    });
+    expect(approve.userMessageId).toBe("1");
+    expect([...dock.children]).toEqual([between, approve]);
+    expect([between.showElsewhere, approve.showElsewhere]).toEqual([false, true]);
   });
 
   it("lets only the latest docked line say what else is running, and opens Activity on its click", () => {

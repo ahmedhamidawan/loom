@@ -13,6 +13,7 @@ import {
   defineWhatsHappeningInline,
   type WhatsHappeningInlineElement,
 } from "./whats-happening/views/whats-happening-inline.js";
+import { anchorUserMessage } from "./whats-happening/core/narrator.js";
 import type { NarrationState } from "./whats-happening/core/types.js";
 import type { UserMessageDrawn } from "./chat/chat-panel.js";
 import type { GalaxyLinkBuilder, MessageLabeler } from "./whats-happening/views/parts.js";
@@ -73,6 +74,12 @@ export function createChatLines(
     matched = matched.filter((el) => inChat(el));
   }
 
+  /** The latest docked line also says when anything else is running, and opens Activity on click. */
+  const markDock = (): void => {
+    const docked = dock.querySelectorAll<WhatsHappeningInlineElement>(tag);
+    for (const el of docked) el.showElsewhere = el === docked[docked.length - 1];
+  };
+
   function update(state: NarrationState): void {
     prune();
     for (const group of state.groups) {
@@ -95,11 +102,17 @@ export function createChatLines(
         g.messages[0]?.text.includes(`The user approved ${proposalId}.`),
       );
       if (!run) return true;
-      // Run for a message that asked for it shows in that message's line; else here.
-      const id = run.messages[0].id;
-      if (!run.followUpOfIds?.length && id) {
+      // A run from an earlier session shows here. One for a message that asked for
+      // it shows in that message's line, and here too once that line has left the dock.
+      const asking = run.followUpOfIds?.length ? anchorUserMessage(state, run)?.id : undefined;
+      const id = run.followUpOfIds?.length ? asking : run.messages[0].id;
+      const docked = [...dock.querySelectorAll<WhatsHappeningInlineElement>(tag)];
+      if (id && !(asking && docked.some((line) => line !== el && line.userMessageId === asking))) {
         el.userMessageId = id;
         matched.push(el);
+      } else {
+        el.remove();
+        markDock();
       }
       return false;
     });
@@ -108,11 +121,6 @@ export function createChatLines(
 
   narration.subscribe(update);
 
-  /** The latest docked line also says when anything else is running, and opens Activity on click. */
-  const markDock = (): void => {
-    const docked = dock.querySelectorAll<WhatsHappeningInlineElement>(tag);
-    for (const el of docked) el.showElsewhere = el === docked[docked.length - 1];
-  };
   if (showActivity) dock.addEventListener("show-activity", showActivity);
 
   const hook = (row: HTMLElement, { text, replayed, id }: UserMessageDrawn): void => {
