@@ -16,7 +16,8 @@ In Orbit it shows in two places:
   stands ("● Running fastp… · 2m 05s so far", "✅ Done in 6s · 1 change to your
   Galaxy").
   The latest message's line is docked above the chat input, and says when anything
-  else is still going on ("⏳ 1 more running ›", which opens Activity).
+  else is still going on, apart from what waits on the user ("⏸ 1 waiting for you ·
+  ⏳ 1 more running ›", which opens Activity).
   Lines for work that never touched Galaxy disappear once it is over.
 - **In the Activity tab**, The entire set of all `whats-happening` displays for
   each message is also provided in Orbit's "Activity" tab as a toggle between

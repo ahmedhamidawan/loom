@@ -123,6 +123,10 @@ export class WhatsHappeningInlineElement extends NarrationView {
       .elsewhere:hover {
         border-color: currentColor;
       }
+      .elsewhere.waiting {
+        border-color: var(--wh-waiting, #b88a00);
+        color: var(--wh-waiting, #b88a00);
+      }
     `,
   ];
 
@@ -139,16 +143,20 @@ export class WhatsHappeningInlineElement extends NarrationView {
     const ctx = this.context;
     const groups = this.userMessageId ? groupsForUserMessage(ctx.state, this.userMessageId) : [];
     const line = this.#line(ctx, groups);
-    const others = this.showElsewhere ? runningElsewhere(ctx.state, groups) : 0;
-    if (others === 0) return line;
+    const others = this.showElsewhere ? goingOnElsewhere(ctx.state, groups) : NONE_ELSEWHERE;
+    if (others.running + others.waiting === 0) return line;
     const show = (event: Event) =>
       event.currentTarget?.dispatchEvent(
         new CustomEvent("show-activity", { bubbles: true, composed: true }),
       );
     return html`<div class="with-elsewhere">
       ${line}
-      <button class="elsewhere" title="Show everything going on" @click=${show}>
-        ⏳ ${others} more running ›
+      <button
+        class="elsewhere ${others.waiting > 0 ? "waiting" : ""}"
+        title="Show everything going on"
+        @click=${show}
+      >
+        ${elsewhereText(others)} ›
       </button>
     </div>`;
   }
@@ -199,10 +207,29 @@ export class WhatsHappeningInlineElement extends NarrationView {
 /** How many of the things a message's work made show as chips on its line. */
 const MAX_CHIPS = 3;
 
-/** How many things are going on outside this message's own work: other groups at work, waits, Galaxy jobs. */
-function runningElsewhere(state: NarrationState, own: readonly NarrationGroup[]): number {
+/** What is going on outside a message's own work: what is waiting on the user, and what is running (other groups at work, Galaxy jobs). */
+interface Elsewhere {
+  running: number;
+  waiting: number;
+}
+
+const NONE_ELSEWHERE: Elsewhere = { running: 0, waiting: 0 };
+
+function goingOnElsewhere(state: NarrationState, own: readonly NarrationGroup[]): Elsewhere {
   const ids = new Set(own.map((g) => g.id));
-  return currentActivity(state).filter((line) => !line.groupId || !ids.has(line.groupId)).length;
+  const lines = currentActivity(state).filter((line) => !line.groupId || !ids.has(line.groupId));
+  const waiting = lines.filter((line) => line.kind === "waiting").length;
+  return { running: lines.length - waiting, waiting };
+}
+
+/** "⏸ 1 waiting for you · ⏳ 2 more running": what waits on the user first. */
+function elsewhereText({ running, waiting }: Elsewhere): string {
+  return [
+    waiting > 0 ? `⏸ ${waiting} waiting for you` : "",
+    running > 0 ? `⏳ ${running} more running` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /** Where a message's work stands, in one line, with how long it has taken. */

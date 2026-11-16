@@ -767,6 +767,41 @@ describe("<whats-happening-inline>", () => {
     expect(el.shadowRoot!.querySelector("button.elsewhere")).toBeNull();
   });
 
+  it("with show-elsewhere, says apart what waits on the user and what is running", async () => {
+    // Message 1 waits on an approval; message 3's work runs; the docked line is message 2's.
+    const state = play([
+      ...asked("m1", "Sort it, propose first", 0, "u1"),
+      { kind: "awaiting-user", groupId: "m1", at: 500, id: "prop-1", text: "approve the sort" },
+      { kind: "group-end", groupId: "m1", at: 600 },
+      ...asked("m2", "Hi", 1_000, "u2"),
+      { kind: "group-end", groupId: "m2", at: 1_500 },
+    ]);
+    const el = await inline({
+      state,
+      now: 2_000,
+      userMessageId: "u2",
+      hideIfNothingHappened: true,
+    });
+    el.showElsewhere = true;
+    await el.updateComplete;
+    const button = () => el.shadowRoot!.querySelector<HTMLButtonElement>("button.elsewhere")!;
+    const text = () => button().textContent?.replace(/\s+/g, " ").trim();
+    expect(text()).toBe("⏸ 1 waiting for you ›");
+    expect(button().classList.contains("waiting")).toBe(true);
+
+    el.state = play([
+      ...asked("m1", "Sort it, propose first", 0, "u1"),
+      { kind: "awaiting-user", groupId: "m1", at: 500, id: "prop-1", text: "approve the sort" },
+      { kind: "group-end", groupId: "m1", at: 600 },
+      ...asked("m2", "Hi", 1_000, "u2"),
+      { kind: "group-end", groupId: "m2", at: 1_500 },
+      ...asked("m3", "Run my workflow", 1_600, "u3"),
+      { kind: "model", groupId: "m3", at: 1_700, activity: "thinking" },
+    ]);
+    await el.updateComplete;
+    expect(text()).toBe("⏸ 1 waiting for you · ⏳ 1 more running ›");
+  });
+
   it("counts a tool run's jobs when it has several, and not when it has one", async () => {
     const ran = (jobs: { id: string }[]): NarrationEvent[] => [
       ...asked("m1", "Trim the reads", 0, "u1"),
