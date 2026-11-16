@@ -241,8 +241,12 @@ function inlineLine(
   const all = [main, ...followUps];
   const took = elapsed((all.every(isFinished) ? doneAt(all, ctx.now) : ctx.now) - main.startedAt);
   // Whatever is at work right now: the message's own work, or a follow-up on it.
+  // While Galaxy runs something for it, that says more than the assistant thinking.
   const live = all.find((g) => g.status === "active" && g.now);
-  if (live?.now)
+  const galaxyAtWork = all.some((g) =>
+    g.entries.some((e) => e.status === "running" && e.startedRuns),
+  );
+  if (live?.now && !(live.now.waitingOn === "assistant" && galaxyAtWork))
     return html`<span class="pulse live"></span>${nowText(live.now, ctx)} · ${took} so far`;
   const waiting = all.flatMap((g) => g.waitingFor ?? [])[0];
   if (waiting)

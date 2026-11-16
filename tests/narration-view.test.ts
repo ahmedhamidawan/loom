@@ -734,6 +734,56 @@ describe("<whats-happening-inline>", () => {
     expect(line(el)).toBe('⏳ Running a workflow · "Trim and count" · 3 of 5 jobs · 1m 00s so far');
   });
 
+  it("says what Galaxy is running, not the assistant thinking, while both go on", async () => {
+    const events: NarrationEvent[] = [
+      ...asked("m1", "Run my workflow", 0, "u1"),
+      { id: "w", toolName: "invoke_workflow", phase: "start", groupId: "m1", at: 1_000, args: {} },
+      {
+        id: "w",
+        toolName: "invoke_workflow",
+        phase: "end",
+        groupId: "m1",
+        at: 2_000,
+        result: { success: true, data: { id: "i1", state: "new" } },
+      },
+      { kind: "run-labeled", at: 3_000, id: "i1", label: "Trim and count" },
+      { kind: "model", groupId: "m1", at: 4_000, activity: "thinking" },
+    ];
+    const el = await inline({ state: play(events), now: 10_000, userMessageId: "u1" });
+    expect(line(el)).toBe('⏳ Running a workflow · "Trim and count" · 10s so far');
+    // The list's live status says it once, as Galaxy's.
+    const list = await mount({ state: play(events), now: 10_000 });
+    const status = list.shadowRoot!.querySelector(".status")!.textContent!.replace(/\s+/g, " ");
+    expect(status).toContain("Galaxy is still working");
+    expect(status).not.toContain("Thinking");
+
+    // A Galaxy call of its own still shows as it is.
+    el.state = play([
+      ...events,
+      {
+        id: "c",
+        toolName: "get_history_contents",
+        phase: "start",
+        groupId: "m1",
+        at: 5_000,
+        args: {},
+      },
+    ]);
+    await el.updateComplete;
+    expect(line(el)).not.toMatch(/^⏳ Running a workflow/);
+
+    // Another message's thinking still shows beside it.
+    const both = await mount({
+      state: play([
+        ...events,
+        ...asked("m2", "Hi", 6_000, "u2"),
+        { kind: "model", groupId: "m2", at: 6_500, activity: "thinking" },
+      ]),
+      now: 10_000,
+    });
+    expect(both.shadowRoot!.querySelector(".status")!.textContent).toContain("Thinking");
+  });
+
   it("with show-elsewhere, says how much else is running and asks the host to show it", async () => {
     // The user's message got a quick answer; another message's work is still going.
     const state = play([

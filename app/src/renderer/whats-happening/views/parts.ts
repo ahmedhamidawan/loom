@@ -11,6 +11,7 @@ import {
   currentActivity,
   EMPTY_STATE,
   isStalled,
+  rootGroup,
   stallText,
 } from "../core/narrator.js";
 import { actionButton, type Tone } from "./galaxy.js";
@@ -137,10 +138,19 @@ export function statusLines(ctx: DrawContext) {
   }
   const galaxy = activity.filter((l) => l.kind === "galaxy");
   const more = galaxy.length > 1 ? ` (+${galaxy.length - 1} more)` : "";
+  // Work Galaxy is running stands for its message: no "Thinking…" beside it.
+  const rootOf = (id?: string) => {
+    const group = ctx.state.groups.find((g) => g.id === id);
+    return group ? rootGroup(ctx.state, group).id : undefined;
+  };
+  const galaxyRoots = new Set(galaxy.map((l) => rootOf(l.groupId)));
+  const others = activity.filter(
+    (l) =>
+      l.kind !== "galaxy" &&
+      !(l.kind === "working" && l.waitingOn === "assistant" && galaxyRoots.has(rootOf(l.groupId))),
+  );
   return html`<div class="status">
-    ${activity
-      .filter((l) => l.kind !== "galaxy")
-      .map((line) => html`<div>${statusLine(line, ctx)}</div>`)}
+    ${others.map((line) => html`<div>${statusLine(line, ctx)}</div>`)}
     ${
       galaxy.length > 0
         ? html`<div>
