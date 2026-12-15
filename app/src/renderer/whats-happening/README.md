@@ -14,7 +14,7 @@ In Orbit it shows in two places:
   being performed, or user approvals being requested), a `whats-happening` display
   is stacked on top of the chat input: one line saying where that message's work
   stands ("● Running fastp… · 2m 05s so far", "✅ Done in 6s · 1 change to your
-  Galaxy").
+  Galaxy"), and "View in Activity ↗", which opens Activity at that message's card.
   The latest message's line is docked above the chat input, and says when anything
   else is still going on, apart from what waits on the user ("⏸ 1 waiting for you ·
   ⏳ 1 more running ›", which opens Activity).
@@ -39,7 +39,7 @@ whats-happening/
 │   ├── card.ts             shared by the views: the message card, its rows, steps and follow-ups
 │   ├── parts.ts            shared by the views: the base element, status lines, styles
 │   ├── whats-happening.ts  <whats-happening>: the live status and every message's card
-│   └── whats-happening-inline.ts  <whats-happening-inline>: one message's work on one line, opening to its card
+│   └── whats-happening-inline.ts  <whats-happening-inline>: one message's work on one line, with a way to its card
 └── core/
     ├── types.ts     events in (tool calls, lifecycle), the state out
     ├── narrator.ts  advance(): folds events into the state; currentActivity(), currentStatus()
@@ -104,8 +104,11 @@ Register the element you use, `defineWhatsHappening()` for the list or
   one line, e.g. under its chat bubble. With `hide-if-nothing-happened`, once
   the message's work is over it disappears if the work never touched Galaxy
   or asked the user something, so chat-only replies leave nothing under their
-  bubble. With `show-elsewhere`, it also says when anything else is going on,
-  as a button that fires `show-activity`, for the host to show the list.
+  bubble. Its "View in Activity" button fires `show-card` (detail
+  `{ groupId }`); the host shows the list and calls its `showCard(groupId)`,
+  which scrolls to that card, opens it and highlights it. With
+  `show-elsewhere`, it also says when anything else is going on, as a button
+  that fires `show-activity`, for the host to show the list.
 
 Both optionally take `buildUrl` (links into Galaxy), `assistant-name` (e.g.
 "Orbit") and `messageLabel` (the host's label for a message, e.g. its number

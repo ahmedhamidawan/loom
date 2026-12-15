@@ -351,6 +351,21 @@ describe("<whats-happening> cards", () => {
     expect((el.shadowRoot!.querySelector("details.summary") as HTMLDetailsElement).open).toBe(true);
   });
 
+  it("opens and highlights a card when asked to show it", async () => {
+    const state = play([
+      ...asked("m1", "Trim", 0),
+      ...ran("r1", 1_000, [{ id: "d8", hid: 8, name: "out" }]),
+      { kind: "group-end", groupId: "m1", at: 3_000 },
+      ...asked("m2", "Count", 4_000),
+      { kind: "group-end", groupId: "m2", at: 5_000 },
+    ]);
+    const el = await mount({ state, now: 6_000 });
+    await el.showCard("m1");
+    const card = el.shadowRoot!.querySelector<HTMLElement>('section.card[data-group-id="m1"]')!;
+    expect(card.classList.contains("shown")).toBe(true);
+    expect((card.querySelector("details.summary") as HTMLDetailsElement).open).toBe(true);
+  });
+
   it("says why a change failed in one line, with the whole error on demand, and its earlier tries", async () => {
     const message =
       'Run tool failed: 400: {"err_msg": "Parameter \'lineNum\' must be set", "err_code": 400008}\ntraceback …';
@@ -557,7 +572,7 @@ describe("<whats-happening-inline>", () => {
     return el;
   }
   const line = (el: WhatsHappeningInlineElement) =>
-    el.shadowRoot!.querySelector("summary")?.textContent?.replace(/\s+/g, " ").trim();
+    el.shadowRoot!.querySelector(".line")?.textContent?.replace(/\s+/g, " ").trim();
   const ranOne: NarrationEvent[] = [
     {
       id: "r1",
@@ -613,18 +628,23 @@ describe("<whats-happening-inline>", () => {
     expect(line(el)).toMatch(/^⏸ To continue, approve the run/);
   });
 
-  it("says in one line where the message's work stands, folded over its card", async () => {
+  it("says in one line where the message's work stands, with a way to its card in Activity", async () => {
     const working = play([
       ...asked("m1", "Trim", 0, "u1"),
       { kind: "model", groupId: "m1", at: 500, activity: "thinking" },
     ]);
     const el = await inline({ state: working, now: 3_000, userMessageId: "u1" });
     expect(line(el)).toBe("Thinking… · 3s so far");
-    const details = el.shadowRoot!.querySelector("details.inline") as HTMLDetailsElement;
-    expect(details.open).toBe(false);
-    expect(details.querySelector("section.card")).not.toBeNull();
-    // The bubble and the line already say what was asked and where it stands.
-    expect(details.querySelector("section.card header")).toBeNull();
+    // No card in the chat: the button asks the host to show it where the list is.
+    expect(el.shadowRoot!.querySelector("details, section.card")).toBeNull();
+    const view = el.shadowRoot!.querySelector<HTMLButtonElement>("button.view")!;
+    expect(view.textContent?.replace(/\s+/g, " ").trim()).toBe("View in Activity↗");
+    const wanted: string[] = [];
+    el.addEventListener("show-card", (event) =>
+      wanted.push((event as CustomEvent<{ groupId: string }>).detail.groupId),
+    );
+    view.click();
+    expect(wanted).toEqual(["m1"]);
 
     const waiting = play([
       ...asked("m1", "Trim", 0, "u1"),
@@ -643,7 +663,7 @@ describe("<whats-happening-inline>", () => {
     const doneLine = await inline({ state: done, now: 4_000, userMessageId: "u1" });
     expect(line(doneLine)).toMatch(/^✅ Done in 3s · 1 change to your Galaxy/);
     // What it made shows on the line itself, as a chip.
-    expect(doneLine.shadowRoot!.querySelector("summary .chip .name")?.textContent).toBe("out");
+    expect(doneLine.shadowRoot!.querySelector(".line .chip .name")?.textContent).toBe("out");
 
     const stopped = play([
       ...asked("m1", "Trim", 0, "u1"),
@@ -805,7 +825,7 @@ describe("<whats-happening-inline>", () => {
     const button = el.shadowRoot!.querySelector<HTMLButtonElement>("button.elsewhere")!;
     expect(button.textContent?.replace(/\s+/g, " ").trim()).toBe("⏳ 1 more running ›");
     // Its own line stays hidden (nothing happened), the button shows alone.
-    expect(el.shadowRoot!.querySelector("details")).toBeNull();
+    expect(el.shadowRoot!.querySelector(".row")).toBeNull();
     let shown = 0;
     el.addEventListener("show-activity", () => shown++);
     button.click();
@@ -885,7 +905,7 @@ describe("<whats-happening-inline>", () => {
     expect(line(el)).toBe("⏳ Running fastp · 30s so far");
   });
 
-  it("shows one card, and notes any other work for the message instead of stacking it", async () => {
+  it("follows one card, and notes any other work for the message instead of stacking it", async () => {
     const state = play([
       ...asked("m1", "Trim", 0, "u1"),
       { kind: "group-end", groupId: "m1", at: 1_000 },
@@ -901,7 +921,7 @@ describe("<whats-happening-inline>", () => {
       { kind: "group-end", groupId: "m2", at: 3_000 },
     ]);
     const el = await inline({ state, now: 4_000, userMessageId: "u1" });
-    expect(el.shadowRoot!.querySelectorAll("section.card")).toHaveLength(1);
+    expect(el.shadowRoot!.querySelectorAll(".row")).toHaveLength(1);
     // Nothing done in Galaxy: no summary, and no dot left dangling before it.
     expect(line(el)).toBe("✅ Done in 1s+1 more in Activity");
   });

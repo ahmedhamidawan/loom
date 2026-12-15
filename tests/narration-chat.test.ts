@@ -18,7 +18,10 @@ function chat() {
   const buildUrl = (ref: { kind: string; id: string }) =>
     `https://galaxy.test/${ref.kind}/${ref.id}`;
   let activityShown = 0;
-  const lines = createChatLines(narration, dock, buildUrl, () => activityShown++);
+  const cardsShown: string[] = [];
+  const lines = createChatLines(narration, dock, buildUrl, (groupId) =>
+    groupId ? cardsShown.push(groupId) : activityShown++,
+  );
   const hook = lines.hook;
   const message = (text: string, replayed = false, id?: string): WhatsHappeningInlineElement => {
     const el = document.createElement("div");
@@ -39,7 +42,16 @@ function chat() {
       message: { role: "user", content: [{ type: "text", text }], timestamp },
     });
   };
-  return { narration, container, dock, message, piSees, lines, shownActivity: () => activityShown };
+  return {
+    narration,
+    container,
+    dock,
+    message,
+    piSees,
+    lines,
+    shownActivity: () => activityShown,
+    cardsShown,
+  };
 }
 
 describe("What's Happening under Orbit's chat messages", () => {
@@ -196,6 +208,17 @@ describe("What's Happening under Orbit's chat messages", () => {
     second.dispatchEvent(new CustomEvent("show-activity", { bubbles: true, composed: true }));
     expect(shownActivity()).toBe(1);
     expect(dock.lastElementChild).toBe(second);
+  });
+
+  it("opens Activity at a line's card, docked or in the chat", () => {
+    const { message, cardsShown } = chat();
+    const first = message("Run my workflow");
+    message("How many histories?");
+    // The first line has left the dock for the chat; its button still works there.
+    first.dispatchEvent(
+      new CustomEvent("show-card", { detail: { groupId: "g1" }, bubbles: true, composed: true }),
+    );
+    expect(cardsShown).toEqual(["g1"]);
   });
 
   it("gives each matched message its number in the chat, and shows its bubble when asked", () => {

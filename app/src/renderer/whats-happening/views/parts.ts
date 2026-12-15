@@ -85,6 +85,12 @@ export class NarrationView extends LitElement {
     this.state = EMPTY_STATE;
   }
 
+  /** Opens a fold (by its key) as if the user had, and redraws. */
+  protected openFold(key: string): void {
+    this.#folds.set(key, true);
+    this.requestUpdate();
+  }
+
   /** What the parts need to draw, as of now. */
   protected get context(): DrawContext {
     return {

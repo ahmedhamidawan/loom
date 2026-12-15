@@ -54,7 +54,7 @@ export function createChatLines(
   narration: OrbitNarration,
   dock: HTMLElement,
   buildUrl?: GalaxyLinkBuilder,
-  showActivity?: () => void,
+  showActivity?: (groupId?: string) => void,
 ): ChatLines {
   const tag = defineWhatsHappeningInline();
   // Lines still waiting for their message, oldest first.
@@ -121,7 +121,10 @@ export function createChatLines(
 
   narration.subscribe(update);
 
-  if (showActivity) dock.addEventListener("show-activity", showActivity);
+  if (showActivity) dock.addEventListener("show-activity", () => showActivity());
+  // A line's "View in Activity", docked or in the chat: Activity, at its card.
+  const showCard = (event: Event): void =>
+    showActivity?.((event as CustomEvent<{ groupId: string }>).detail.groupId);
 
   const hook = (row: HTMLElement, { text, replayed, id }: UserMessageDrawn): void => {
     prune();
@@ -130,6 +133,7 @@ export function createChatLines(
     el.assistantName = "Orbit";
     el.buildUrl = buildUrl;
     el.className = "wh-inline";
+    el.addEventListener("show-card", showCard);
     rows.set(el, row);
     const approved = /^\/approve\s+(prop-[\w-]+)/.exec(text.trim())?.[1];
     if (approved) {

@@ -1,12 +1,12 @@
 /**
  * `<whats-happening-inline>`: one user message's work on one line, for under
- * its chat bubble. The line says where the work stands; opening it shows the
- * inside of the message's card, as the list draws it, without the title and
- * state the bubble and the line already show.
+ * its chat bubble. The line says where the work stands, with what it made as
+ * chips, and a button that fires `show-card` (detail: `{ groupId }`) so the
+ * host can show the message's card where the full list is.
  *
- * It shows one card: the work the message started, with its follow-ups and
+ * It follows one card: the work the message started, with its follow-ups and
  * retries inside. In the rare case the message has more work besides, a quiet
- * note says so, so the chat isn't filled with cards.
+ * note says so.
  *
  * With `show-elsewhere`, it also says when something else is still going on
  * (other messages' work, Galaxy jobs), as a button that fires `show-activity`
@@ -18,15 +18,7 @@ import { css, html, nothing, type PropertyValues, type TemplateResult } from "li
 import { currentActivity, groupsForUserMessage, runEnded } from "../core/narrator.js";
 import { rowsOf } from "../core/rows.js";
 import type { NarrationGroup, NarrationState } from "../core/types.js";
-import {
-  cardBody,
-  cardStyles,
-  hostOf,
-  isFinished,
-  liveRuns,
-  madeRefs,
-  summaryLine,
-} from "./card.js";
+import { cardStyles, hostOf, isFinished, liveRuns, madeRefs, summaryLine } from "./card.js";
 import { actionButton, chip, galaxyStyles, type Tone } from "./galaxy.js";
 import {
   anyFailed,
@@ -80,8 +72,40 @@ export class WhatsHappeningInlineElement extends NarrationView {
         margin-left: 8px;
         font-size: 0.92em;
       }
-      details.inline > summary {
+      .row {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+      }
+      .row > .line {
+        flex: 1;
+        min-width: 0;
+      }
+      .view {
+        flex: none;
+        padding: 0 6px;
+        border: 1px solid transparent;
+        border-radius: 5px;
+        background: none;
+        color: var(--wh-muted, GrayText);
+        font: inherit;
+        font-size: 0.92em;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .view:hover {
+        border-color: var(--wh-border, rgba(127, 127, 127, 0.4));
         color: inherit;
+      }
+      .view .go {
+        display: inline-block;
+        margin-left: 3px;
+        color: var(--wh-accent, currentColor);
+        font-weight: 700;
+        transition: transform 0.15s;
+      }
+      .view:hover .go {
+        transform: translate(1px, -1px);
       }
       .pulse.live {
         display: inline-block;
@@ -104,7 +128,7 @@ export class WhatsHappeningInlineElement extends NarrationView {
         align-items: flex-start;
         gap: 8px;
       }
-      .with-elsewhere > details {
+      .with-elsewhere > .own {
         flex: 1;
         min-width: 0;
       }
@@ -150,7 +174,7 @@ export class WhatsHappeningInlineElement extends NarrationView {
         new CustomEvent("show-activity", { bubbles: true, composed: true }),
       );
     return html`<div class="with-elsewhere">
-      ${line}
+      <div class="own">${line}</div>
       <button
         class="elsewhere ${others.waiting > 0 ? "waiting" : ""}"
         title="Show everything going on"
@@ -161,7 +185,7 @@ export class WhatsHappeningInlineElement extends NarrationView {
     </div>`;
   }
 
-  /** The message's own line, folded over its card; nothing when it has none to show. */
+  /** The message's own line, with a way to its card; nothing when it has none to show. */
   #line(ctx: DrawContext, groups: readonly NarrationGroup[]): TemplateResult | typeof nothing {
     // The main card: the work this message itself started (follow-ups live inside it).
     const main =
@@ -176,15 +200,17 @@ export class WhatsHappeningInlineElement extends NarrationView {
     // What the work made, as chips on the line itself, so it opens in Galaxy in one click.
     const made = madeRefs([main, ...followUps], ctx);
     const shown = made.slice(0, MAX_CHIPS);
-    const key = `inline:${main.id}`;
-    const open = ctx.isOpen(key, false);
-    const onToggle = (event: Event) => {
-      const now = (event.target as HTMLDetailsElement).open;
-      if (now !== open) ctx.setOpen(key, now);
-    };
-    return html`<details class="inline" ?open=${open} @toggle=${onToggle}>
-        <summary>
-          ${inlineLine(main, followUps, ctx)}${
+    const view = (event: Event) =>
+      event.currentTarget?.dispatchEvent(
+        new CustomEvent("show-card", {
+          detail: { groupId: main.id },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    return html`<div class="row">
+        <span class="line"
+          >${inlineLine(main, followUps, ctx)}${
             more > 0 ? html`<span class="more">+${more} more in Activity</span>` : nothing
           }${
             shown.length > 0
@@ -196,11 +222,13 @@ export class WhatsHappeningInlineElement extends NarrationView {
                   }</span
                 >`
               : nothing
-          }
-        </summary>
-        <section class="card">${cardBody(main, ctx, followUps)}</section>
-      </details>
-      ${open ? nothing : liveRuns([main, ...followUps], ctx)}`;
+          }</span
+        >
+        <button class="view" title="Show this message's card in Activity" @click=${view}>
+          View in Activity<span class="go" aria-hidden="true">↗</span>
+        </button>
+      </div>
+      ${liveRuns([main, ...followUps], ctx)}`;
   }
 }
 

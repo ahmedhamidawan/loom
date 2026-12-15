@@ -162,10 +162,12 @@ const whatsHappeningChat = createChatLines(
   whatsHappening,
   document.getElementById("whats-happening-dock")!,
   whatsHappeningLink,
-  // "N more running" above the input opens the full list in Activity.
-  () => {
+  // "N more running" above the input opens the full list in Activity, and a
+  // line's "View in Activity" opens it at that message's card.
+  (groupId) => {
     artifacts.selectTab("activity");
     artifacts.selectActivityView("whats-happening");
+    if (groupId) void whatsHappeningList.showCard(groupId);
   },
 );
 chat.setUserMessageHook(whatsHappeningChat.hook);
@@ -177,7 +179,7 @@ document.addEventListener("wh-action", (event) => {
   inputEl.value = command;
   submit();
 });
-mountWhatsHappeningList(
+const whatsHappeningList = mountWhatsHappeningList(
   artifacts.getWhatsHappeningContainer(),
   whatsHappening,
   whatsHappeningLink,

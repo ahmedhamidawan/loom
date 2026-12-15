@@ -89,7 +89,7 @@ export function card(
   const body = cardBody(group, ctx, followUps);
   if (!isFinished(group) || followUps.some((f) => !isFinished(f))) {
     // At work: the rows show what is made as it comes; the history is a click away.
-    return html`<section class="card">
+    return html`<section class="card" data-group-id=${group.id}>
       ${header}${madeLine([group, ...followUps], history, ctx, false)}${liveRuns(
         [group, ...followUps],
         ctx,
@@ -100,7 +100,7 @@ export function card(
   const summary = summaryLine(group, followUps, ctx);
   const hasRows =
     rowsOf(group).rows.length > 0 || rowsOf(group).checks.length > 0 || followUps.length > 0;
-  return html`<section class="card">
+  return html`<section class="card" data-group-id=${group.id}>
     ${header}${madeLine([group, ...followUps], history, ctx)}${
       group.status === "stopped" ? stoppedLine(group, ctx) : nothing
     }
